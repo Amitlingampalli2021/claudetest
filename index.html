@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Todo Tracker</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #4f6ef7;
+      --primary-hover: #3b57d9;
+      --danger: #e74c3c;
+      --danger-hover: #c0392b;
+      --text: #2c3e50;
+      --text-light: #7f8c8d;
+      --border: #dfe6e9;
+      --urgency-low: #27ae60;
+      --urgency-medium: #f39c12;
+      --urgency-high: #e74c3c;
+      --urgency-critical: #8e44ad;
+      --radius: 10px;
+      --shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 18px 20px;
+      text-align: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 12px rgba(79,110,247,0.3);
+    }
+    header h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: 0.5px; }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* ---------- Add button (FAB on mobile) ---------- */
+    .fab {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      font-size: 2rem;
+      line-height: 1;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(79,110,247,0.4);
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s;
+    }
+    .fab:hover { background: var(--primary-hover); }
+
+    /* ---------- Filter / Sort bar ---------- */
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .controls select, .controls input {
+      flex: 1;
+      min-width: 120px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 0.9rem;
+      background: var(--card);
+      color: var(--text);
+    }
+
+    /* ---------- Todo list ---------- */
+    .todo-list { display: flex; flex-direction: column; gap: 10px; padding-bottom: 80px; }
+
+    .todo-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 14px 16px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      transition: opacity 0.25s, transform 0.25s;
+    }
+    .todo-card.completed-card { opacity: 0.55; }
+    .todo-card.completed-card .todo-title { text-decoration: line-through; }
+
+    .todo-check {
+      margin-top: 3px;
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .todo-body { flex: 1; min-width: 0; }
+    .todo-title { font-weight: 600; font-size: 1rem; word-break: break-word; }
+    .todo-desc { font-size: 0.85rem; color: var(--text-light); margin-top: 4px; word-break: break-word; }
+
+    .todo-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #fff;
+    }
+    .badge-deadline { background: #636e72; }
+    .badge-category { background: #0984e3; }
+    .badge-low { background: var(--urgency-low); }
+    .badge-medium { background: var(--urgency-medium); }
+    .badge-high { background: var(--urgency-high); }
+    .badge-critical { background: var(--urgency-critical); }
+
+    .todo-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .btn-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+    }
+    .btn-edit { background: #dfe6e9; color: var(--text); }
+    .btn-edit:hover { background: #b2bec3; }
+    .btn-delete { background: #ffeaea; color: var(--danger); }
+    .btn-delete:hover { background: var(--danger); color: #fff; }
+
+    /* ---------- Empty state ---------- */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-light);
+    }
+    .empty-state svg { width: 80px; height: 80px; margin-bottom: 16px; opacity: 0.4; }
+    .empty-state p { font-size: 1.05rem; }
+
+    /* ---------- Modal ---------- */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 200;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-overlay.active { display: flex; }
+
+    .modal {
+      background: var(--card);
+      width: 100%;
+      max-width: 520px;
+      max-height: 92vh;
+      border-radius: 18px 18px 0 0;
+      padding: 24px 20px 32px;
+      overflow-y: auto;
+      animation: slideUp 0.25s ease-out;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    .modal h2 { margin-bottom: 18px; font-size: 1.2rem; }
+    .modal label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+      margin-top: 14px;
+      color: var(--text-light);
+    }
+    .modal input, .modal textarea, .modal select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      color: var(--text);
+      background: var(--bg);
+    }
+    .modal textarea { resize: vertical; min-height: 70px; }
+
+    .modal-buttons {
+      display: flex;
+      gap: 10px;
+      margin-top: 22px;
+    }
+    .modal-buttons button {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-save { background: var(--primary); color: #fff; }
+    .btn-save:hover { background: var(--primary-hover); }
+    .btn-cancel { background: #dfe6e9; color: var(--text); }
+    .btn-cancel:hover { background: #b2bec3; }
+
+    /* ---------- Desktop tweaks ---------- */
+    @media (min-width: 600px) {
+      .modal-overlay { align-items: center; }
+      .modal {
+        border-radius: var(--radius);
+        animation: fadeScale 0.2s ease-out;
+      }
+      @keyframes fadeScale {
+        from { opacity: 0; transform: scale(0.95); }
+        to { opacity: 1; transform: scale(1); }
+      }
+      .fab { bottom: 32px; right: 32px; width: 60px; height: 60px; font-size: 2.2rem; }
+    }
+
+    /* ---------- Confirm dialog ---------- */
+    .confirm-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 300;
+      align-items: center;
+      justify-content: center;
+    }
+    .confirm-overlay.active { display: flex; }
+    .confirm-box {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 24px 20px;
+      max-width: 340px;
+      width: 90%;
+      text-align: center;
+    }
+    .confirm-box p { margin-bottom: 18px; font-size: 1rem; }
+    .confirm-box .modal-buttons { justify-content: center; }
+    .btn-confirm-delete { background: var(--danger); color: #fff; }
+    .btn-confirm-delete:hover { background: var(--danger-hover); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Todo Tracker</h1>
+  </header>
+
+  <div class="container">
+    <!-- Filters -->
+    <div class="controls">
+      <input type="text" id="searchInput" placeholder="Search todos...">
+      <select id="filterUrgency">
+        <option value="all">All urgencies</option>
+        <option value="low">Low</option>
+        <option value="medium">Medium</option>
+        <option value="high">High</option>
+        <option value="critical">Critical</option>
+      </select>
+      <select id="sortBy">
+        <option value="created">Newest first</option>
+        <option value="deadline">By deadline</option>
+        <option value="urgency">By urgency</option>
+      </select>
+    </div>
+
+    <!-- Todo list -->
+    <div class="todo-list" id="todoList"></div>
+  </div>
+
+  <!-- FAB -->
+  <button class="fab" id="addBtn" aria-label="Add todo">+</button>
+
+  <!-- Add / Edit modal -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal" id="modal">
+      <h2 id="modalTitle">New Todo</h2>
+
+      <label for="inputTitle">Title *</label>
+      <input type="text" id="inputTitle" placeholder="What needs to be done?" maxlength="120">
+
+      <label for="inputDesc">Description</label>
+      <textarea id="inputDesc" placeholder="Add details (optional)"></textarea>
+
+      <label for="inputDeadline">Deadline</label>
+      <input type="date" id="inputDeadline">
+
+      <label for="inputUrgency">Urgency</label>
+      <select id="inputUrgency">
+        <option value="low">Low</option>
+        <option value="medium" selected>Medium</option>
+        <option value="high">High</option>
+        <option value="critical">Critical</option>
+      </select>
+
+      <label for="inputCategory">Category</label>
+      <input type="text" id="inputCategory" placeholder="e.g. Work, Personal, Health..." maxlength="30">
+
+      <div class="modal-buttons">
+        <button class="btn-cancel" id="cancelBtn">Cancel</button>
+        <button class="btn-save" id="saveBtn">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete confirmation -->
+  <div class="confirm-overlay" id="confirmOverlay">
+    <div class="confirm-box">
+      <p>Delete this todo?</p>
+      <div class="modal-buttons">
+        <button class="btn-cancel" id="confirmCancel">Cancel</button>
+        <button class="btn-confirm-delete" id="confirmDelete">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- State ----------
+    const STORAGE_KEY = 'todo_tracker_data';
+    let todos = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    let editingId = null;
+    let deletingId = null;
+
+    const urgencyOrder = { critical: 0, high: 1, medium: 2, low: 3 };
+
+    // ---------- DOM refs ----------
+    const todoList = document.getElementById('todoList');
+    const modalOverlay = document.getElementById('modalOverlay');
+    const modalTitle = document.getElementById('modalTitle');
+    const addBtn = document.getElementById('addBtn');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const saveBtn = document.getElementById('saveBtn');
+    const searchInput = document.getElementById('searchInput');
+    const filterUrgency = document.getElementById('filterUrgency');
+    const sortBy = document.getElementById('sortBy');
+    const confirmOverlay = document.getElementById('confirmOverlay');
+    const confirmCancel = document.getElementById('confirmCancel');
+    const confirmDelete = document.getElementById('confirmDelete');
+
+    const inputTitle = document.getElementById('inputTitle');
+    const inputDesc = document.getElementById('inputDesc');
+    const inputDeadline = document.getElementById('inputDeadline');
+    const inputUrgency = document.getElementById('inputUrgency');
+    const inputCategory = document.getElementById('inputCategory');
+
+    // ---------- Persistence ----------
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+    }
+
+    // ---------- Render ----------
+    function render() {
+      let list = [...todos];
+
+      // Filter by urgency
+      const uf = filterUrgency.value;
+      if (uf !== 'all') list = list.filter(t => t.urgency === uf);
+
+      // Search
+      const q = searchInput.value.trim().toLowerCase();
+      if (q) {
+        list = list.filter(t =>
+          t.title.toLowerCase().includes(q) ||
+          (t.description || '').toLowerCase().includes(q) ||
+          (t.category || '').toLowerCase().includes(q)
+        );
+      }
+
+      // Sort
+      const s = sortBy.value;
+      list.sort((a, b) => {
+        // Completed items always go to the bottom
+        if (a.completed !== b.completed) return a.completed ? 1 : -1;
+        if (s === 'deadline') {
+          if (!a.deadline && !b.deadline) return 0;
+          if (!a.deadline) return 1;
+          if (!b.deadline) return -1;
+          return new Date(a.deadline) - new Date(b.deadline);
+        }
+        if (s === 'urgency') return urgencyOrder[a.urgency] - urgencyOrder[b.urgency];
+        return b.createdAt - a.createdAt;
+      });
+
+      if (list.length === 0) {
+        todoList.innerHTML = `
+          <div class="empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/>
+              <rect x="9" y="3" width="6" height="4" rx="1"/>
+              <path d="M9 14l2 2 4-4"/>
+            </svg>
+            <p>${q || uf !== 'all' ? 'No matching todos' : 'No todos yet. Tap + to add one!'}</p>
+          </div>`;
+        return;
+      }
+
+      todoList.innerHTML = list.map(t => {
+        const deadlineStr = t.deadline
+          ? new Date(t.deadline + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+          : '';
+        return `
+        <div class="todo-card ${t.completed ? 'completed-card' : ''}" data-id="${t.id}">
+          <input type="checkbox" class="todo-check" ${t.completed ? 'checked' : ''} data-id="${t.id}">
+          <div class="todo-body">
+            <div class="todo-title">${escapeHtml(t.title)}</div>
+            ${t.description ? `<div class="todo-desc">${escapeHtml(t.description)}</div>` : ''}
+            <div class="todo-meta">
+              <span class="badge badge-${t.urgency}">${capitalize(t.urgency)}</span>
+              ${deadlineStr ? `<span class="badge badge-deadline">${deadlineStr}</span>` : ''}
+              ${t.category ? `<span class="badge badge-category">${escapeHtml(t.category)}</span>` : ''}
+            </div>
+          </div>
+          <div class="todo-actions">
+            <button class="btn-icon btn-edit" data-id="${t.id}" aria-label="Edit">&#9998;</button>
+            <button class="btn-icon btn-delete" data-id="${t.id}" aria-label="Delete">&#128465;</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      const d = document.createElement('div');
+      d.textContent = str;
+      return d.innerHTML;
+    }
+
+    function capitalize(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+    // ---------- Modal helpers ----------
+    function openModal(todo) {
+      editingId = todo ? todo.id : null;
+      modalTitle.textContent = todo ? 'Edit Todo' : 'New Todo';
+      inputTitle.value = todo ? todo.title : '';
+      inputDesc.value = todo ? (todo.description || '') : '';
+      inputDeadline.value = todo ? (todo.deadline || '') : '';
+      inputUrgency.value = todo ? todo.urgency : 'medium';
+      inputCategory.value = todo ? (todo.category || '') : '';
+      modalOverlay.classList.add('active');
+      inputTitle.focus();
+    }
+
+    function closeModal() {
+      modalOverlay.classList.remove('active');
+      editingId = null;
+    }
+
+    // ---------- Event handlers ----------
+    addBtn.addEventListener('click', () => openModal(null));
+    cancelBtn.addEventListener('click', closeModal);
+    modalOverlay.addEventListener('click', (e) => {
+      if (e.target === modalOverlay) closeModal();
+    });
+
+    saveBtn.addEventListener('click', () => {
+      const title = inputTitle.value.trim();
+      if (!title) { inputTitle.focus(); return; }
+
+      if (editingId) {
+        const t = todos.find(x => x.id === editingId);
+        if (t) {
+          t.title = title;
+          t.description = inputDesc.value.trim();
+          t.deadline = inputDeadline.value || null;
+          t.urgency = inputUrgency.value;
+          t.category = inputCategory.value.trim() || null;
+        }
+      } else {
+        todos.push({
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+          title,
+          description: inputDesc.value.trim(),
+          deadline: inputDeadline.value || null,
+          urgency: inputUrgency.value,
+          category: inputCategory.value.trim() || null,
+          completed: false,
+          createdAt: Date.now()
+        });
+      }
+
+      save();
+      render();
+      closeModal();
+    });
+
+    // Checkbox, edit, delete delegation
+    todoList.addEventListener('click', (e) => {
+      const check = e.target.closest('.todo-check');
+      if (check) {
+        const t = todos.find(x => x.id === check.dataset.id);
+        if (t) { t.completed = !t.completed; save(); render(); }
+        return;
+      }
+      const editBtn = e.target.closest('.btn-edit');
+      if (editBtn) {
+        const t = todos.find(x => x.id === editBtn.dataset.id);
+        if (t) openModal(t);
+        return;
+      }
+      const delBtn = e.target.closest('.btn-delete');
+      if (delBtn) {
+        deletingId = delBtn.dataset.id;
+        confirmOverlay.classList.add('active');
+      }
+    });
+
+    // Confirm delete
+    confirmDelete.addEventListener('click', () => {
+      todos = todos.filter(t => t.id !== deletingId);
+      deletingId = null;
+      confirmOverlay.classList.remove('active');
+      save();
+      render();
+    });
+    confirmCancel.addEventListener('click', () => {
+      deletingId = null;
+      confirmOverlay.classList.remove('active');
+    });
+    confirmOverlay.addEventListener('click', (e) => {
+      if (e.target === confirmOverlay) {
+        deletingId = null;
+        confirmOverlay.classList.remove('active');
+      }
+    });
+
+    // Keyboard: Escape closes modals, Enter saves
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (confirmOverlay.classList.contains('active')) {
+          deletingId = null;
+          confirmOverlay.classList.remove('active');
+        } else if (modalOverlay.classList.contains('active')) {
+          closeModal();
+        }
+      }
+      if (e.key === 'Enter' && modalOverlay.classList.contains('active') && e.target.tagName !== 'TEXTAREA') {
+        saveBtn.click();
+      }
+    });
+
+    // Filters & search
+    searchInput.addEventListener('input', render);
+    filterUrgency.addEventListener('change', render);
+    sortBy.addEventListener('change', render);
+
+    // ---------- Initial render ----------
+    render();
+  </script>
+</body>
+</html>
